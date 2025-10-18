@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedido de Uniformes Escolares</title>
+    <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f6fc;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+
+        .container {
+            max-width: 900px;
+            background: #fff;
+            padding: 20px;
+            margin: 0 auto;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        input,
+        select,
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 1em;
+        }
+
+        button {
+            background-color: #3498db;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        .pedido-card {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .pedido-card h3 {
+            margin-top: 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Pedido de Uniformes Escolares</h1>
+
+    <div class="container">
+        <label>Nome do Aluno:</label>
+        <input type="text" id="nomeAluno" placeholder="Digite o nome do aluno">
+
+        <label>Turma:</label>
+        <input type="text" id="turma" placeholder="Ex: 5º Ano A">
+
+        <label>Peça:</label>
+        <select id="peca"></select>
+
+        <label>Tamanho:</label>
+        <select id="tamanho">
+            <option value="">Selecione o tamanho</option>
+            <option value="01">01</option>
+            <option value="02">02</option>
+            <option value="04">04</option>
+            <option value="06">06</option>
+            <option value="08">08</option>
+            <option value="10">10</option>
+            <option value="12">12</option>
+            <option value="14">14</option>
+            <option value="PP">PP</option>
+            <option value="P">P</option>
+            <option value="M">M</option>
+            <option value="G">G</option>
+        </select>
+
+        <label>Quantidade:</label>
+        <input type="number" id="quantidade" min="1" value="1">
+
+        <button onclick="adicionarItem()">Adicionar ao Pedido</button>
+
+        <h2>Itens do Pedido</h2>
+        <ul id="listaPedido"></ul>
+
+        <label>Forma de Pagamento:</label>
+        <select id="formaPagamento" onchange="atualizarPagamento()">
+            <option value="">Selecione</option>
+            <option value="debito">Débito</option>
+            <option value="credito">Crédito (5x sem juros)</option>
+            <option value="pix">PIX (3% de desconto)</option>
+        </select>
+
+        <div id="parcelasContainer" style="display:none;">
+            <label>Parcelas:</label>
+            <select id="parcelas">
+                <option value="1">1x</option>
+                <option value="2">2x</option>
+                <option value="3">3x</option>
+                <option value="4">4x</option>
+                <option value="5">5x</option>
+            </select>
+        </div>
+
+        <h3>Total do Pedido: R$ <span id="totalPedido">0.00</span></h3>
+
+        <label>E-mail para envio do pedido:</label>
+        <input type="email" id="emailResponsavel" placeholder="exemplo@email.com">
+
+        <button onclick="finalizarPedido()">Finalizar Pedido</button>
+
+        <div id="resumoPedido"></div>
+    </div>
+
+    <script>
+        // Inicializa o EmailJS (adicione sua Public Key aqui)
+        emailjs.init("YNCMMcNiiFlj6Ut5z");
+
+        // --- Tabela de preços ---
+        const precos = {
+            "Bermuda de Dry": { "01,02,04": 85.40, "06,08,10": 88.20, "12,14,PP": 95.20, "P,M,G": 103.60 },
+            "Blusão Térmico": { "01,02,04": 127.75, "06,08,10": 153.00, "12,14,PP": 168.35, "P,M,G": 179.45 },
+            "Calça de Moletom": { "01,02,04": 118.40, "06,08,10": 127.05, "12,14,PP": 139.40, "P,M,G": 149.60 },
+            "Calça Legging": { "01,02,04": 88.20, "06,08,10": 99.40, "12,14,PP": 106.40, "P,M,G": 114.80 },
+            "Camiseta Manga Curta Dry": { "01,02,04": 77.00, "06,08,10": 81.20, "12,14,PP": 86.80, "P,M,G": 93.80 },
+            "Camiseta Manga Curta Algodão": { "01,02,04": 72.96, "06,08,10": 73.95, "12,14,PP": 75.60, "P,M,G": 85.40 },
+            "Camiseta Manga Longa Algodão": { "01,02,04": 71.40, "06,08,10": 75.60, "12,14,PP": 79.80, "P,M,G": 89.60 },
+            "Jaqueta de Moletom": { "01,02,04": 130.20, "06,08,10": 163.30, "12,14,PP": 164.90, "P,M,G": 176.80 },
+            "Short Saia Babado": { "01,02,04": 86.40, "06,08,10": 95.85 },
+            "Short Saia Comum": { "01,02,04": 82.35, "06,08,10": 85.75, "12,14,PP": 90.00, "P,M,G": 93.60 },
+            "Bermuda Ciclista (Feminina)": { "01,02,04": 75.40, "06,08,10": 80.00, "12,14,PP": 85.00, "P,M,G": 90.00 },
+            "Calça Moletinho": { "01,02,04": 101.50, "06,08,10": 107.30, "12,14,PP": 120.90, "P,M,G": 168.65 },
+            "Regata": { "01,02,04": 65.25, "06,08,10": 67.20, "12,14,PP": 71.40, "P,M,G": 71.55 }
+        };
+
+        // Preenche o select de peças
+        const pecaSelect = document.getElementById("peca");
+        pecaSelect.innerHTML = `<option value="">Selecione</option>`;
+        for (let p in precos) {
+            let opt = document.createElement("option");
+            opt.value = p;
+            opt.textContent = p;
+            pecaSelect.appendChild(opt);
+        }
+
+        let pedido = [];
+
+        function buscarPreco(peca, tamanho) {
+            let tabela = precos[peca];
+            for (let grupo in tabela) {
+                if (grupo.split(",").includes(tamanho)) {
+                    return tabela[grupo];
+                }
+            }
+            return 0;
+        }
+
+        function adicionarItem() {
+            const peca = document.getElementById("peca").value;
+            const tamanho = document.getElementById("tamanho").value;
+            const qtd = parseInt(document.getElementById("quantidade").value);
+
+            if (!peca || !tamanho || qtd <= 0) {
+                alert("Por favor, preencha todos os campos da peça.");
+                return;
+            }
+
+            const valorUnit = buscarPreco(peca, tamanho);
+            const valorTotal = valorUnit * qtd;
+
+            pedido.push({ peca, tamanho, qtd, valorUnit, valorTotal });
+            atualizarLista();
+        }
+
+        function atualizarLista() {
+            const lista = document.getElementById("listaPedido");
+            lista.innerHTML = "";
+            let total = 0;
+            pedido.forEach((item) => {
+                total += item.valorTotal;
+                const li = document.createElement("li");
+                li.textContent = `${item.qtd}x ${item.peca} (Tamanho ${item.tamanho}) - R$ ${item.valorTotal.toFixed(2)}`;
+                lista.appendChild(li);
+            });
+            document.getElementById("totalPedido").textContent = total.toFixed(2);
+        }
+
+        function atualizarPagamento() {
+            const forma = document.getElementById("formaPagamento").value;
+            document.getElementById("parcelasContainer").style.display = forma === "credito" ? "block" : "none";
+        }
+
+        function finalizarPedido() {
+            const nome = document.getElementById("nomeAluno").value;
+            const turma = document.getElementById("turma").value;
+            const email = document.getElementById("emailResponsavel").value;
+            const forma = document.getElementById("formaPagamento").value;
+            const parcelas = document.getElementById("parcelas").value;
+
+            if (!nome || !turma || !email || !forma || pedido.length === 0) {
+                alert("Por favor, preencha todos os campos e adicione pelo menos um item.");
+                return;
+            }
+
+            let total = pedido.reduce((acc, item) => acc + item.valorTotal, 0);
+            if (forma === "pix") total *= 0.97; // 3% desconto
+
+            // Monta os itens como texto simples (EmailJS não aceita arrays)
+            const itensTexto = pedido
+                .map(p => `${p.qtd}x ${p.peca} (Tamanho ${p.tamanho}) - R$ ${p.valorTotal.toFixed(2)}`)
+                .join("\n");
+
+            const params = {
+                nome_aluno: nome,
+                turma: turma,
+                email: email,
+                forma_pagamento: forma === "credito" ? `Crédito (${parcelas}x)` : forma.toUpperCase(),
+                itens: itensTexto,
+                total: total.toFixed(2)
+            };
+
+
+
+
+            // Envio do e-mail
+            emailjs.send("service_ugv9v4c", "template_uwkms3e", params)
+                .then(() => {
+                    alert("Pedido enviado com sucesso para o e-mail!");
+                })
+                .catch((error) => {
+                    console.error("Erro ao enviar:", error);
+                    alert("Erro ao enviar o e-mail. Verifique as configurações.");
+                });
+
+
+            // Exibe card resumo
+            document.getElementById("resumoPedido").innerHTML = `
+        <div class="pedido-card">
+            <h3>Resumo do Pedido</h3>
+            <p><strong>Aluno:</strong> ${nome}</p>
+            <p><strong>Turma:</strong> ${turma}</p>
+            <p><strong>Email:</strong> ${email}</p>
+            <p><strong>Forma de Pagamento:</strong> ${params.forma_pagamento}</p>
+            <pre>${resumoHTML}</pre>
+            <h4>Total Final: R$ ${total.toFixed(2)}</h4>
+        </div>
+    `;
+        }
+    </script>
+
+</body>
+
+</html>
